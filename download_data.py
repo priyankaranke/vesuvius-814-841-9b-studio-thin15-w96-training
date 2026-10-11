@@ -19,7 +19,7 @@ sys.path.insert(0, str(WORK / 'donor-studio-resunet-scratch-20260926'))
 from studio_env import load_env  # noqa: E402
 
 REPO = 'paranke/vesuvius-814-841-9b-studio-thin15-w96-training-data'
-REVISION = 'main'
+REVISION = '4dbfca6880441ce5da339225057bd08edcf47641'   # dataset revision with the complete thin15-w96 run (2026-10-11)
 BASE = 'donor-studio-resunet-scratch-20260926/'   # the Studio run's data plan, CT tiles and original labels
 RUN = 'studio-thin15-w96-20261011/'
 TRAINING = (BASE + 'prepared/', BASE + 'data.json', BASE + 'config.json', BASE + 'label-snapshot.json', BASE + 'qualification.json',
@@ -65,7 +65,7 @@ def main():
     from huggingface_hub import HfApi, hf_hub_download
     token = os.environ.get('HF_TOKEN') or None
     info = HfApi(token=token).dataset_info(REPO, revision=a.revision, files_metadata=True); rev = info.sha
-    want = [s for s in info.siblings if s.rfilename != '.gitattributes' and (a.all or s.rfilename.startswith(TRAINING)
+    want = [s for s in info.siblings if s.rfilename not in ('.gitattributes', 'README.md') and (a.all or s.rfilename.startswith(TRAINING)
             or (a.resume_checkpoint and s.rfilename == RUN + 'checkpoints/resume.pt'))]
     total = sum(s.size for s in want); print(f'{REPO}@{rev[:12]}: {len(want)} files, {total / 1e9:.1f} GB', flush=True)
     def fetch(s):

@@ -1,0 +1,50 @@
+[
+ {
+  "source": "last.pt",
+  "source_sha256": "b51f31d3593a08e429a9ca77f517c762182f291af1bfde61ce13c7261266447d",
+  "safetensors": "hf/model.safetensors",
+  "safetensors_sha256": "4089ad2641f607cf6704d26b32f7cee17c85336938de70e3ac6b45907e41632f",
+  "tensors": 214,
+  "exact": true
+ },
+ {
+  "source": "epoch-1.pt",
+  "source_sha256": "1ea90859fe291a7613eb3c57277a2f9a1962b44958622b3839cb08b88d211552",
+  "safetensors": "weights/epoch-1.safetensors",
+  "safetensors_sha256": "5e6df75099ace0358762cb64dd9a19771498f0b1a19035917d7f70f48478182d",
+  "tensors": 214,
+  "exact": true
+ },
+ {
+  "source": "epoch-2.pt",
+  "source_sha256": "c23d8ce840346dfcceb97f85a558c3ad0a384f14466e153d12a9ef5a6be638a6",
+  "safetensors": "weights/epoch-2.safetensors",
+  "safetensors_sha256": "e4aca1025cf1155e6db2cf344d57555674c63e3817f1612cb4d2060aff810a0c",
+  "tensors": 214,
+  "exact": true
+ },
+ {
+  "source": "epoch-3.pt",
+  "source_sha256": "e175b9e451e560c042380812dd0319c98530d77b3cc190bd317bb54e3bb46203",
+  "safetensors": "weights/epoch-3.safetensors",
+  "safetensors_sha256": "033053199c0d27c5a859f5dcc4fc3b175f0ba1c4d5838c58033565d3ed163471",
+  "tensors": 214,
+  "exact": true
+ },
+ {
+  "source": "epoch-4.pt",
+  "source_sha256": "8e81a2370cad3163dad3bb7392d73228a2c2b3785f5c4970d1f2008bfa201cfa",
+  "safetensors": "weights/epoch-4.safetensors",
+  "safetensors_sha256": "82a0db639abb73373d373fbcf5453f58c739c71d0dae3c974d928da3559ed08e",
+  "tensors": 214,
+  "exact": true
+ },
+ {
+  "source": "epoch-5.pt",
+  "source_sha256": "ca5c750867da8c55ec0257a1819edb771943c172b00e99bdcfebb3710283686e",
+  "safetensors": "weights/epoch-5.safetensors",
+  "safetensors_sha256": "4089ad2641f607cf6704d26b32f7cee17c85336938de70e3ac6b45907e41632f",
+  "tensors": 214,
+  "exact": true
+ }
+]

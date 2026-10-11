@@ -1,0 +1,42 @@
+{
+  "status": "complete",
+  "run_id": "three-donor-studio-thin15-w96-scratch-20261011",
+  "initialization": "scratch",
+  "completed_epochs": 5,
+  "global_step": 41250,
+  "planned_updates": 41250,
+  "empty_batches": 0,
+  "empty_examples": 794122,
+  "last_checkpoint": "last.pt",
+  "checkpoint_sha256": "b51f31d3593a08e429a9ca77f517c762182f291af1bfde61ce13c7261266447d",
+  "final_validation": {
+    "loss": 0.6490069337983112,
+    "ap": 0.768328472188732,
+    "auc": 0.8326534177975533,
+    "patches": 1334,
+    "contributing_loss_examples": 61,
+    "supervised_ink": 15791,
+    "supervised_background": 29558,
+    "unknown_pixels": 1320667,
+    "metric_core": 32,
+    "loss_core": 64,
+    "thin": {
+      "loss": 0.5761082361406479,
+      "ap": 0.7184658483529744,
+      "auc": 0.82950940465042,
+      "patches": 1334,
+      "contributing_loss_examples": 61,
+      "supervised_ink": 12937,
+      "supervised_background": 32412,
+      "unknown_pixels": 1320667
+    },
+    "scope": "Fixed841 holdout, original labels (thin: thinned labels); not unseen-scroll generalization"
+  },
+  "wandb_url": "https://wandb.ai/aranke-priyank/donor-s1-continued-training/runs/three-donor-studio-thin15-w96-scratch-20261011",
+  "training_seconds": 41734.87436154768,
+  "wall_seconds": 42507.520396194,
+  "gpu": "NVIDIA H100 PCIe",
+  "config": "config.json",
+  "label_snapshot": "/home/ubuntu/donor-studio-resunet-scratch-20260926/label-snapshot.json",
+  "updated_at": 1791741945.3914196
+}

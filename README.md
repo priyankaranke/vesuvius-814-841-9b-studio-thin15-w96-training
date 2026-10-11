@@ -44,7 +44,8 @@ is optional and off by default.
 ## Requirements
 
 - One NVIDIA GPU with at least 80 GB of memory: all 8,340 CT tiles and their labels are kept on the GPU (34.6 GiB, plus
-  a 36 GiB working margin the loader checks). The run used an NVIDIA H100 PCIe 80 GB: 52.8 GB peak, ~0.92 s per update.
+  a 36 GiB working margin the loader checks). The run used an NVIDIA H100 PCIe 80 GB: 52.8 GB peak, 0.91–1.03 s per update
+  (the GPU ran at its thermal limit), 11.6 h for the 41,250 updates.
 - Python 3.11 and the exact packages in `requirements-training.txt` (PyTorch 2.13.0 + CUDA 13.0, cuDNN 9.20).
 - About 90 GB of disk for the training data (+2.7 GB for the resumable checkpoint).
 
@@ -110,6 +111,30 @@ The dataset already holds the rendered CT. To regenerate it, follow the parent s
 geometry backup, renderer build and label snapshot. Its 2026-10-10 rebuild was checked against the Studio run's logged
 holdout scores (see the [Studio training repository](https://github.com/priyankaranke/vesuvius-814-841-9b-studio-training)).
 
-## Results
+## Results (2026-10-11)
 
-RESULTS_PENDING
+The run completed all 5 epochs (41,250 updates, one launch, no restarts or non-finite losses) on one H100 PCIe in 11.6 h.
+`studio-thin15-w96-20261011/`: `config.json`, `training-result.json`, `weights.json` (SHA-256 of every exported
+weight file; each tensor checked for exact equality with its checkpoint), `reference/training-20261011.jsonl`
+(per-update log), `loss-curves.png`, `holdout-epoch-5.png`.
+
+| Epoch | Holdout AP | Holdout ROC-AUC | Holdout loss (central 64 px) | AP on thinned holdout labels |
+|---|---:|---:|---:|---:|
+| 1 | 0.704 | 0.827 | 0.567 | 0.635 |
+| 2 | 0.731 | 0.815 | 0.720 | 0.678 |
+| 3 | 0.732 | 0.820 | 0.548 | 0.676 |
+| 4 | 0.757 | 0.823 | 0.630 | 0.708 |
+| **5** | **0.768** | **0.833** | 0.649 | 0.718 |
+
+AP / ROC-AUC use the same central 32 px holdout pixels as the Studio run (15,791 ink / 29,558 background), which
+scored AP 0.766 / ROC-AUC 0.830 at its epoch 9; the holdout losses are not comparable (64 px vs 96 px region). Mean
+training loss per epoch: 0.608, 0.554, 0.519, 0.494, 0.478. Gradient norms ran higher than in the Studio run (epoch-5
+median 1.27 against 0.55–0.88; 63% of epoch-5 updates clipped at 1.0, against 5–44%), consistent with fewer
+supervised pixels per example in the smaller loss region and the thinned edges.
+
+Over the whole holdout region with Hann-blended tiling (`holdout-epoch-5.png`), the final model scores AP 0.775
+against Studio epoch 9's 0.794, with mean probability 0.140 on background (Studio 0.137) and 0.414 on the
+thinned-away stroke edges (Studio 0.444). These sparse metrics cover one held-out region; they do not establish
+generalization to other scrolls, thinner strokes on other scrolls, or calibrated probabilities.
+
+![Training and validation](studio-thin15-w96-20261011/loss-curves.png)
