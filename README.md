@@ -1,114 +1,113 @@
-# Studio ink model (PHerc0814 / PHerc0841 / PHerc0009B) — training stack
+# Studio ink model, thin15-w96 (PHerc0814 / PHerc0841 / PHerc0009B) — training stack
 
-Everything needed to prepare the training data, train the **Studio** ink model from random initialization, and run
-inference. The model is the `DeepResidualUNet(deeper=False)` (223,355,921 parameters) trained on 2026-09-26/27 on the
-Donor Studio sparse ink/background labels of PHerc0814, PHerc0841 and PHerc0009B (run
-`three-donor-studio-sparse-scratch-20260926`). Training was paused for review after **9 of 10 planned epochs**
-(74,250 of 82,500 optimizer updates); the epoch-9 weights are the published Studio model. No PHerc0211, Scroll 1 or
-pretrained data was used.
+Everything needed to train the **Studio thin15-w96** ink model from random initialization, continue its training, or run
+inference. This is the [Studio model](https://huggingface.co/paranke/vesuvius-814-841-9b-resunet-studio-20260926)'s
+recipe with three changes, aimed at thinner, better separated strokes in the ink predictions:
+
+| | Studio (2026-09-26) | **thin15-w96 (2026-10-11)** |
+| --- | --- | --- |
+| Training labels | Donor Studio sparse ink / background labels | the same labels with ink strokes **15% thinner** (local stroke width; the removed edges become background) |
+| Model input window | 128 × 128 px (16 planes) | **96 × 96 px** (16 planes) |
+| Loss region | central 96 × 96 px | central **64 × 64 px** (the same 16 px edge margin) |
+| Length | 10 epochs planned, paused after 9 (74,250 updates) | **5 epochs** (41,250 updates); the learning-rate schedule spans the 5 epochs |
+| Training GPU | NVIDIA GH200 | NVIDIA H100 PCIe 80 GB |
+
+Everything else is unchanged: the `DeepResidualUNet(deeper=False)` architecture (223,355,921 parameters), the data plan
+(`data.json`: the same 424,425 training entries, holdout and exclusions), the native CT tiles, the sampler and all seeds
+(the 5 epochs see exactly the original run's first 5 epochs of data order), the augmentation, effective batch 64 (4 × 16),
+BF16 + `torch.compile`, fused AdamW, peak learning rate 2e-4 with 3% warm-up and cosine decay to 0.1×, weight decay 0.01,
+gradient clipping 1.0, and the masked 0.5 BCE + 0.5 Dice loss with contributing-example accumulation. No PHerc0211,
+Scroll 1 or pretrained data is used.
 
 ## Where everything lives
 
 | Location | Contents |
 | --- | --- |
-| [HF model `paranke/vesuvius-814-841-9b-resunet-studio-20260926`](https://huggingface.co/paranke/vesuvius-814-841-9b-resunet-studio-20260926) | Published epoch-9 `model.safetensors`, model card, `inference.py`, `model.py`, training metrics |
-| [HF dataset `paranke/vesuvius-814-841-9b-studio-training-data`](https://huggingface.co/datasets/paranke/vesuvius-814-841-9b-studio-training-data) | Training data (per-dataset plans, labels, native CT tiles), frozen run records, resumable epoch-9 checkpoint, epoch-9 weights; geometry backup, renderer and released stacks needed only to re-render the CT |
-| This repository | Data preparation, CT tile rendering, training, inference and verification code; frozen run records; pinned environment; the original run's per-update log (`reference/`) |
+| [HF model `paranke/vesuvius-814-841-9b-resunet-studio-thin15-w96-20261011`](https://huggingface.co/paranke/vesuvius-814-841-9b-resunet-studio-thin15-w96-20261011) | Final (epoch-5) `model.safetensors`, model card, `inference.py`, `model.py`, training records |
+| [HF dataset `paranke/vesuvius-814-841-9b-studio-thin15-w96-training-data`](https://huggingface.co/datasets/paranke/vesuvius-814-841-9b-studio-thin15-w96-training-data) | Training data (per-dataset plans, original and thinned labels, native CT tiles), run records, the resumable end-of-run checkpoint, per-epoch weights; the geometry backup, renderer and label snapshot needed only to re-render the CT |
+| This repository | Label thinning, training, inference and verification code; the parent Studio stack (data preparation, CT rendering) unchanged; pinned environment; this run's per-update log (`studio-thin15-w96-20261011/reference/`) |
 
-No credentials are stored here or needed by the code. The Hugging Face repositories are private for now: until they are
-public, downloading needs a Hugging Face read token with access to them (put it in `.env` as `HF_TOKEN`, or run
-`hf auth login`). Once they are public, no token is needed. Weights & Biases logging is optional and off by default.
+The Hugging Face repositories are private for now: downloading needs a Hugging Face read token with access to them (put
+it in `.env` as `HF_TOKEN`, or run `hf auth login`). Once they are public, no token is needed. Weights & Biases logging
+is optional and off by default.
+
+## Layout
+
+- `studio-thin15-w96-20261011/` — **this run**: `thin_labels.py` (label thinning), `thin_examples.py` (review sheets),
+  `sparse_data.py` (96 px window, thinned labels), `train.py`, `hf/` (inference package), `thin15-labels.json`
+  (per-dataset statistics and SHA-256 of every thinned label file), run records after training.
+- `donor-studio-resunet-scratch-20260926/` — the parent Studio run, unchanged: its frozen data plan (`data.json`, used as
+  is), data preparation and CT rendering code, and its own training code and records.
+- `pherc1447-architecture-study-20260906/` — the model (`small_unets.py`) and augmentation (`scroll_augment.py`), unchanged.
+- The remaining folders hold code the parent run's preparation imports.
 
 ## Requirements
 
-- One NVIDIA GPU with at least 80 GB of memory: all 8,340 CT tiles and their labels are kept on the GPU (37 GB, plus a
-  36 GB working margin the loader checks). The original run used an NVIDIA GH200 (96 GB), ~1 s per update.
+- One NVIDIA GPU with at least 80 GB of memory: all 8,340 CT tiles and their labels are kept on the GPU (34.6 GiB, plus
+  a 36 GiB working margin the loader checks). The run used an NVIDIA H100 PCIe 80 GB: 52.8 GB peak, ~0.92 s per update.
 - Python 3.11 and the exact packages in `requirements-training.txt` (PyTorch 2.13.0 + CUDA 13.0, cuDNN 9.20).
-- On NVIDIA Grace Hopper (GH200, ATS addressing) the GPU memory is also a NUMA node of the operating system, and the
-  page cache of large file reads can occupy it (it shows as used GPU memory with no process). The loader then fails
-  its memory check. Before training, flush the page cache (`sync; echo 1 | sudo tee /proc/sys/vm/drop_caches`) or
-  run under `numactl --membind=<CPU node>`.
-- About 70 GB of disk for the training data (+2.7 GB for the resumable checkpoint, +2 GB for the re-render inputs).
+- About 90 GB of disk for the training data (+2.7 GB for the resumable checkpoint).
 
 ## Reproduce the run
 
 ```bash
-git clone https://github.com/priyankaranke/vesuvius-814-841-9b-studio-training.git studio && cd studio
+git clone https://github.com/priyankaranke/vesuvius-814-841-9b-studio-thin15-w96-training.git studio && cd studio
 uv venv --python 3.11.16 .venv
 uv pip install --python .venv --index-strategy unsafe-best-match -r requirements-training.txt
 #   (or: python3.11 -m venv .venv && .venv/bin/pip install -r requirements-training.txt)
 cp .env.example .env               # optional settings; HF_TOKEN only while the data is private
-.venv/bin/python download_data.py  # ~64 GB, every file checked against the Hub record of the pinned revision
-cd donor-studio-resunet-scratch-20260926
-../.venv/bin/python train.py       # the full 10-epoch scratch run; writes training.jsonl, checkpoints/, progress.json
+.venv/bin/python download_data.py  # ~89 GB, every file checked against the Hub record of the pinned revision
+cd studio-thin15-w96-20261011
+../.venv/bin/python train.py       # 5 epochs from scratch; writes training.jsonl, checkpoints/, progress.json
 ```
 
-- **Check that it is the same run** at any point: `../.venv/bin/python ../compare_runs.py training.jsonl`. The data
-  order, sampler, augmentation draws, learning rate and contributing/empty example counts are deterministic and must
-  match the original run's log (`reference/training-20260926.jsonl`) exactly; losses match closely (BF16 arithmetic and
-  `torch.compile` are not bit-for-bit across machines). At step 0, `train.py` also checks that its data loader produces
-  exactly the augmented CT and labels of the earlier packed loader (`SHARED_TILE_AUGMENTATION_EXACT`).
+- The thinned labels (`prepared/<id>/labels-thin15.npy`) are part of the download. To regenerate them from the original
+  labels: `../.venv/bin/python thin_labels.py --force`; the result is deterministic, and each file's SHA-256 must equal the
+  one in `thin15-labels.json` (`train.py` hashes that file into the run configuration).
+- **Check that it is the same run:** `../.venv/bin/python ../compare_runs.py training.jsonl` compares with this run's log
+  (`reference/training-20261011.jsonl`): learning rate, contributing / empty example counts, offset and epoch must match
+  exactly on every update; losses closely (BF16 arithmetic and `torch.compile` are not bit-for-bit across machines).
 - **Short check:** `STUDIO_MAX_UPDATES=300 ../.venv/bin/python train.py`, then `compare_runs.py`.
-- **Continue the paused run** from epoch 9 to epoch 10: `download_data.py --resume-checkpoint` places the original
-  `checkpoints/resume.pt` (model, optimizer and RNG states); `train.py` resumes from it and refuses a different
-  configuration (the config includes the SHA-256 of `data.json` and of the label snapshot).
+- **Continue training:** `download_data.py --resume-checkpoint` places `checkpoints/resume.pt` (model, optimizer and RNG
+  states after the last update). `train.py` resumes from it and refuses a different configuration. The run is complete
+  after 5 epochs with the learning rate decayed to 0.1× peak; more epochs need a new learning-rate plan (for example a
+  new `STUDIO_EPOCHS`, which is a different run configuration, starting from these weights and optimizer state).
 - **Weights & Biases:** set `STUDIO_WANDB=1` (and `WANDB_ENTITY` / `WANDB_PROJECT`) in `.env`; credentials come from
   `wandb login`.
 
+## Label thinning
+
+`thin_labels.py` reuses the width rule of the earlier Thin25 experiment
+([`paranke/vesuvius-expanded9-resunet-thin25`](https://huggingface.co/paranke/vesuvius-expanded9-resunet-thin25),
+`training/thin_labels.py`) with fraction 0.15. For every connected ink component, on the full label canvas: a pixel at
+distance `db` from the stroke edge and `ds` from the stroke's centerline (Zhang skeleton) stays ink when
+`db >= 0.15 · (db + ds)`, which removes 7.5% of the local stroke width from each side; the skeleton is always kept, and a
+component whose connectivity or hole count would change keeps its original shape. Removed ink pixels become background
+(1); unknown (0) and background pixels are unchanged.
+
+Over the 199 datasets with samples: 98,468,316 → 82,349,244 ink pixels (16.4% removed; 14.8%–18.6% per dataset),
+2,032 ink components, no topology fallbacks. Strokes in these labels are typically 30–40 px wide, so about 2–3 px come
+off each edge. Review sheets on real training tiles: `thin15-examples-wide.png` (whole letters) and `thin15-examples.png`
+(close-ups); red = kept ink, yellow = removed edge, blue = background.
+
+The holdout (`841-expanded-layer-03-approved-r000001`) is scored on its **original** labels (the primary metrics,
+comparable with the Studio run) and, as `validation_thin`, on its thinned labels.
+
 ## Inference
 
-`donor-studio-resunet-scratch-20260926/hf-epoch-9/` is the published inference package (`inference.py`, `model.py`):
-`[16, H, W]` uint8 surface planes in model depth order, `clip(raw, 0, 200) / 255`, 128 px windows, central 96 px
-output, stride 96. `verify_holdout.py` scores weights on the fixed holdout exactly as `train.py`'s evaluation.
+`studio-thin15-w96-20261011/hf/` is the published inference package (`inference.py`, `model.py`): `[16, H, W]` uint8
+surface planes in model depth order, `clip(raw, 0, 200) / 255`, **96 px windows**, central 64 px output, Hann-weighted
+blending at stride 48 by default (`--stride 64 --blend none` gives plain non-overlapping tiling). The network is fully
+convolutional, but it was trained on 96 px windows only; use 96 px windows and the same depth order and preprocessing as
+the Studio model.
 
 ## Re-render the training data from the public scans (optional)
 
-The HF dataset already holds the rendered CT. To regenerate it: `download_data.py --all`; extract the geometry backup
-next to the code (`tar xzf backup/remote-artifacts.tar.gz --wildcards 'remote/home/ubuntu/donor-spirals-20260921/*'
---strip-components=3`, same for `backup/geometry-masks.tar.gz`); then in `donor-studio-resunet-scratch-20260926/`:
+The dataset already holds the rendered CT. To regenerate it, follow the parent stack in
+`donor-studio-resunet-scratch-20260926/` (`rebuild_select.py`, `render_rebuild.py`), with `download_data.py --all` for the
+geometry backup, renderer build and label snapshot. Its 2026-10-10 rebuild was checked against the Studio run's logged
+holdout scores (see the [Studio training repository](https://github.com/priyankaranke/vesuvius-814-841-9b-studio-training)).
 
-1. `rebuild_select.py` re-derives every `prepared/<id>/` plan from the frozen label snapshot (`tar xf labels.tar`
-   first) with the unchanged `prepare.select_one` and checks each against `data.json`.
-2. `render_rebuild.py plan` / `run` restores the level-0 chunks each tile reads from the public scans (PHerc0814
-   `20250804134230` 9.362 µm, PHerc0841 `20250821151531` 9.366 µm, PHerc0009B `20250521125136` 8.640 µm), checking each
-   chunk's size and MD5 against the S3 object inventory in the backup, and calls the unchanged `render.render_row`
-   (renderer image `ghcr.io/scrollprize/villa/volume-cartographer@sha256:bad516f6…` with the run's `vc_render_tifxyz`
-   from `render-runtime/`; set `STUDIO_DOCKER` if docker needs `sudo`). Campaign tiles read 134 GiB of chunks.
+## Results
 
-## Changes from the original run's code (portability only)
-
-The original run read absolute paths on its host, required that host's exclusive-GPU lease and logged to a fixed W&B
-project. For reproduction elsewhere, without changing any training computation:
-
-- `studio_env.py`: optional `.env` loading; `localize()` maps the frozen records' original paths (`/home/ubuntu/<folder>/…`)
-  onto this checkout. The records themselves are unchanged, because `data.json` is hashed into the run configuration.
-- `train.py`: W&B optional (`STUDIO_WANDB`), lease check only when a lease token is given, `STUDIO_MAX_UPDATES`.
-- `sparse_data.py`, `prepare.py`, `render.py`, `render_rebuild.py`, `verify_holdout.py`: paths through `localize()`;
-  renderer image by full reference; docker without `sudo` unless `STUDIO_DOCKER` says otherwise.
-- Removed: `infer_viewer_rois.py` (an internal review tool, not part of the pipeline). The original files are in the
-  first commit of this repository.
-
-## Data rebuild check (2026-10-10)
-
-All 199 datasets with samples were re-rendered (8,340 tiles, 32.6 GiB; `render_rebuild.py verify`: 0 incomplete).
-`verify_holdout.py` scores the published epoch-9 weights on the rebuilt holdout exactly as `train.py`'s `evaluate()`
-(eager instead of compiled): loss 0.51900, AP 0.76566, ROC-AUC 0.83043 on 1,334 patches (15,791 ink / 29,558 background
-pixels) against the logged 0.51891 / 0.76560 / 0.83043. HF dataset revision `0bcee887fe8f` holds 1,457 files (67.1 GB).
-
-## Fresh-machine reproduction (2026-10-10)
-
-Commit `b21d83c` cloned fresh, a new environment from `requirements-training.txt`, and a fresh `download_data.py` of
-dataset revision `ad919d28` (1,421 files, 64.4 GB, every file checked), on one GH200:
-
-- `train.py` found the configuration identical to the original run (same `data.json` and label snapshot hashes) and
-  printed `SHARED_TILE_AUGMENTATION_EXACT` (64 examples).
-- Updates 1-300 against the original log (`compare_runs.py`: `REPRODUCED`): learning rate, contributing and empty
-  example counts, offset and epoch identical on every update; loss median relative difference 1.8e-4 (max 7.9e-3),
-  correlation 0.9992, mean 0.68184 against 0.68179.
-- Resumed from the published `resume.pt`: continued at update 74,251 (epoch 10) on the scheduled learning rate. Its
-  first 50 updates average loss 0.442, against 0.428 over the original's last 500 updates of epoch 9.
-
-## Results at epoch 9 (fixed holdout, sparse labels)
-
-Masked validation loss 0.519, AP 0.766, ROC-AUC 0.830 (central 32 px core; 15,791 ink / 29,558 background pixels).
-These sparse metrics are not comparable to dense-label baselines and do not establish generalization to other scrolls.
+RESULTS_PENDING

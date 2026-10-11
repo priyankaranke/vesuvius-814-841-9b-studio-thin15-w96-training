@@ -1,16 +1,18 @@
-"""Compare a training run's log with the original run's, update by update.
+"""Compare a training run's log with a reference run's log, update by update.
 
 The data order, sampler, augmentation draws and learning-rate schedule are deterministic, so the learning rate,
 contributing-example and empty-example counts must match exactly. Loss and gradient norm come from BF16 GPU arithmetic
 with torch.compile, so they match closely but not bit-for-bit across machines and library builds.
 
-  python compare_runs.py donor-studio-resunet-scratch-20260926/training.jsonl [--steps 300]
+  python compare_runs.py studio-thin15-w96-20261011/training.jsonl [--steps 300]      # against the thin15-w96 run
+  python compare_runs.py donor-studio-resunet-scratch-20260926/training.jsonl \
+      --reference donor-studio-resunet-scratch-20260926/reference/training-20260926.jsonl  # against the original Studio run
 """
 import argparse, json
 from pathlib import Path
 import numpy as np
 
-REF = Path(__file__).resolve().parent / 'donor-studio-resunet-scratch-20260926/reference/training-20260926.jsonl'
+REF = Path(__file__).resolve().parent / 'studio-thin15-w96-20261011/reference/training-20261011.jsonl'
 
 
 def updates(path):
@@ -22,8 +24,9 @@ def updates(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('log'); ap.add_argument('--steps', type=int, default=0); a = ap.parse_args()
-    ref, new = updates(REF), updates(a.log)
+    ap = argparse.ArgumentParser(); ap.add_argument('log'); ap.add_argument('--steps', type=int, default=0)
+    ap.add_argument('--reference', default=str(REF)); a = ap.parse_args()
+    ref, new = updates(a.reference), updates(a.log)
     steps = sorted(s for s in new if s in ref and (not a.steps or s <= a.steps))
     if not steps: raise SystemExit('no overlapping updates')
     exact = {k: all(ref[s][k] == new[s][k] for s in steps) for k in ('lr', 'contributing_examples', 'empty_examples', 'offset', 'epoch')}

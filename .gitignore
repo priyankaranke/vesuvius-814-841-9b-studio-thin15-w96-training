@@ -11,3 +11,9 @@ donor-studio-resunet-scratch-20260926/labels/
 donor-studio-resunet-scratch-20260926/prepared/
 donor-studio-resunet-scratch-20260926/wandb/
 wandb/
+studio-thin15-w96-20261011/checkpoints/
+studio-thin15-w96-20261011/wandb/
+studio-thin15-w96-20261011/*.log
+*.tmp
+backup/
+render-runtime/
