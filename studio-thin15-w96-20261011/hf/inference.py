@@ -1,9 +1,9 @@
 """Offline tiled inference on a uint8 [16,H,W] array in verified model depth order (96 px model windows).
 
 The model was trained on 96x96 windows with the loss on the central 64x64. Each window contributes its central 64 px,
-weighted by a 2D Hann window, and overlapping contributions are averaged. The default stride 48 (half the window, the
-same overlap ratio as the Studio model's recommended stride 64 for 128 px windows) gives every pixel 1-4 contributions;
---stride 64 --blend none reproduces plain non-overlapping central-core tiling.
+weighted by a 2D Hann window, and overlapping contributions are averaged. The default stride 32 (half the core) blends
+every pixel from 2 x 2 windows, which removes the per-window seams these sparse-label models show under plain tiling;
+--stride 64 --blend none reproduces plain non-overlapping central-core tiling (4x fewer windows).
 """
 import argparse
 from contextlib import nullcontext
@@ -34,7 +34,7 @@ def load_model(checkpoint, device):
 
 
 @torch.inference_mode()
-def predict(model, volume, output, device="cuda", batch_size=16, amp="bf16", stride=48, blend="hann"):
+def predict(model, volume, output, device="cuda", batch_size=16, amp="bf16", stride=32, blend="hann"):
     if volume.ndim != 3 or volume.shape[0] != 16 or volume.dtype != np.uint8:
         raise ValueError("Expected uint8 [16,H,W], in the verified model depth order")
     if not 1 <= stride <= CORE:
@@ -69,7 +69,7 @@ def main():
     parser.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--amp", default="bf16", choices=["bf16", "fp32"])
-    parser.add_argument("--stride", type=int, default=48, help="Tile stride in pixels (1-64); 48 is recommended")
+    parser.add_argument("--stride", type=int, default=32, help="Tile stride in pixels (1-64); 32 is recommended")
     parser.add_argument("--blend", default="hann", choices=["hann", "none"])
     args = parser.parse_args()
     if Path(args.input).resolve() == Path(args.output).resolve():

@@ -97,7 +97,9 @@ comparable with the Studio run) and, as `validation_thin`, on its thinned labels
 
 `studio-thin15-w96-20261011/hf/` is the published inference package (`inference.py`, `model.py`): `[16, H, W]` uint8
 surface planes in model depth order, `clip(raw, 0, 200) / 255`, **96 px windows**, central 64 px output, Hann-weighted
-blending at stride 48 by default (`--stride 64 --blend none` gives plain non-overlapping tiling). The network is fully
+blending at stride 32 by default, so every pixel is blended from 2 × 2 windows (`--stride 64 --blend none` gives plain
+non-overlapping tiling). Like the Studio model, these sparse-label models show visible per-window seams under plain tiling;
+in a check on a holdout tile, stride 48 still left seams and stride 32 removed them. The network is fully
 convolutional, but it was trained on 96 px windows only; use 96 px windows and the same depth order and preprocessing as
 the Studio model.
 
